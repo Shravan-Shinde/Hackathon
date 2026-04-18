@@ -2,7 +2,7 @@
 
 Runs the model 100x with ±5% Gaussian feature noise to produce
 95% confidence bounds (ci_lower, ci_upper).
-
+ 
 CI automatically widens when signal quality_score < 0.6.
 """
 

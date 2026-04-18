@@ -12,6 +12,7 @@ from app.models.base import Base
 
 # Alembic Config object
 config = context.config
+GEMINI_API_KEY=AIzaSyDozkhg-vuYt3H0g2ExyxD4o03soY9HUZU
 
 # Interpret the config file for Python logging
 if config.config_file_name is not None:

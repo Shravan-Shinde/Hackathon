@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ShapContribution(BaseModel):
@@ -35,6 +35,13 @@ class RiskScoreResponse(BaseModel):
     ci_lower: float  # Required — never returned without bounds
     ci_upper: float  # Required — never returned without bounds
     scored_at: datetime
+
+    @field_validator('ci_lower', 'ci_upper', mode='before')
+    @classmethod
+    def check_ci_bounds(cls, v):
+        if v is None:
+            raise ValueError('Confidence interval bounds (ci_lower/ci_upper) cannot be None')
+        return v
 
 
 class RiskScoreHistoryPoint(BaseModel):

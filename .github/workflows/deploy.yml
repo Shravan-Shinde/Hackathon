@@ -1,0 +1,101 @@
+name: Deploy CrisisLens
+on:
+  push:
+    branches:
+      - main
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          
+      - name: Setup Node
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install backend deps
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install ruff pytest pytest-cov httpx pytest-asyncio
+
+      - name: Step 1 - Ruff Lint (Backend)
+        run: |
+          cd backend
+          ruff check .
+
+      - name: Step 1 - ESLint (Frontend)
+        run: |
+          cd frontend
+          npm install
+          npm run lint
+
+      - name: Step 2 - Pytest Backend (>70% coverage)
+        run: |
+          cd backend
+          pytest tests/ --cov=app --cov-fail-under=70
+
+  build-and-push:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v2
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Step 3 & 4 - Build and push Backend Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
+
+      - name: Step 3 & 4 - Build and push Frontend Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: ./frontend
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Step 5 - Deploy to Railway via Webhook
+        run: |
+          curl -X POST -H "Authorization: Bearer ${{ secrets.RAILWAY_TOKEN }}" ${{ secrets.RAILWAY_WEBHOOK_URL }}
+          
+      - name: Step 6 - Health Check (/healthz)
+        run: |
+          echo "Waiting for deployment to spin up..."
+          sleep 10
+          timeout 60 bash -c 'until curl -s -f https://crisislens-api.up.railway.app/healthz; do echo "Waiting for 200 OK..."; sleep 5; done'
+
+      - name: Step 7 - Slack Notification (Pass)
+        if: success()
+        run: |
+          curl -X POST -H 'Content-type: application/json' --data '{"text":"✅ Deploy CrisisLens succeeded!"}' ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Step 7 - Slack Notification (Fail)
+        if: failure()
+        run: |
+          curl -X POST -H 'Content-type: application/json' --data '{"text":"❌ Deploy CrisisLens failed."}' ${{ secrets.SLACK_WEBHOOK_URL }}

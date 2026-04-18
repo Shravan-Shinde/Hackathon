@@ -27,6 +27,7 @@ class ContextSnapshot:
     quality_summary: str = "All signals nominal"
     is_cached: bool = False
     cached_at: str = ""
+    ai_summary: str = ""
 
 
 def build_system_prompt(ctx: ContextSnapshot) -> str:

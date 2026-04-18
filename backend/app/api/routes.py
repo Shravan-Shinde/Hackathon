@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis
+from ml.backtesting import backtest_runner
 from app.models.signal import Signal
 from app.schemas.signal import (
     HealthResponse,
@@ -66,6 +67,15 @@ async def list_quality(
     signals = await get_all_signals(db)
     return [QualityResponse.model_validate(s) for s in signals]
 
+
+@router.get("/v1/backtest/report", tags=["Models"])
+async def get_backtest_report():
+    """Get the model backtesting report across historical events."""
+    try:
+        report = backtest_runner.run_backtest()
+        return report
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/healthz", response_model=HealthResponse, tags=["Health"])
 async def health_check(
